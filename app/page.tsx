@@ -1,370 +1,342 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/utils/supabase/client";
 
 type Job = {
   id: number;
   title: string;
   company: string;
-  city: string;
+  location: string;
   salary: number;
   experience: number;
   type: string;
-  gender: string;
   category: string;
-  date: string;
+  description: string;
 };
 
-const jobs: Job[] = [
-  { id: 1, title: "موظف إداري", company: "شركة المشاريع الكبرى", city: "مكة المكرمة", salary: 6500, experience: 0, type: "دوام كامل", gender: "للجميع", category: "الإدارة", date: "اليوم" },
-  { id: 2, title: "مصمم جرافيك", company: "شركة الإبداع الرقمي", city: "الرياض", salary: 7500, experience: 2, type: "دوام كامل", gender: "للجميع", category: "التسويق", date: "منذ يوم" },
-  { id: 3, title: "أخصائي تسويق رقمي", company: "شركة التسويق الحديثة", city: "جدة", salary: 7000, experience: 1, type: "دوام كامل", gender: "للنساء", category: "التسويق", date: "منذ يومين" },
-  { id: 4, title: "مهندس مدني", company: "شركة البناء المتطور", city: "مكة المكرمة", salary: 9000, experience: 3, type: "دوام كامل", gender: "للرجال", category: "الهندسة", date: "منذ 3 أيام" },
-  { id: 5, title: "مساعد إداري موسمي", company: "مؤسسة الأعمال", city: "الدمام", salary: 5000, experience: 0, type: "موسمية", gender: "للجميع", category: "الإدارة", date: "منذ 4 أيام" },
-  { id: 6, title: "ممرض عام", company: "مؤسسة الرعاية الصحية", city: "جدة", salary: 9000, experience: 2, type: "دوام كامل", gender: "للجميع", category: "الصحة", date: "منذ 5 أيام" },
-  { id: 7, title: "معلم لغة عربية", company: "مدارس المستقبل", city: "الرياض", salary: 6000, experience: 1, type: "دوام كامل", gender: "للجميع", category: "التعليم", date: "منذ يومين" },
-];
-
-const categories = [
-  { name: "الوظائف الإدارية", icon: "▦", value: "الإدارة" },
-  { name: "المبيعات والتسويق", icon: "↗", value: "التسويق" },
-  { name: "الهندسة", icon: "⌂", value: "الهندسة" },
-  { name: "القطاع الصحي", icon: "✚", value: "الصحة" },
-  { name: "التعليم والتدريب", icon: "◆", value: "التعليم" },
-  { name: "جميع التخصصات", icon: "☷", value: "الكل" },
-];
-
 export default function Home() {
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
-  const [category, setCategory] = useState("الكل");
-  const [salary, setSalary] = useState("0");
-  const [experience, setExperience] = useState("الكل");
-  const [gender, setGender] = useState("الكل");
-  const [type, setType] = useState("الكل");
-  const [selectedJob, setSelectedJob] = useState<number | null>(null);
+  const [category, setCategory] = useState("");
+  const [type, setType] = useState("");
+  const [maxSalary, setMaxSalary] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadJobs() {
+      const { data, error } = await supabase
+        .from("jobs")
+        .select("*")
+        .eq("status", "active")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error(error);
+      } else {
+        setJobs(data || []);
+      }
+
+      setLoading(false);
+    }
+
+    loadJobs();
+  }, []);
+
+  const cities = Array.from(
+    new Set(jobs.map((job) => job.location).filter(Boolean))
+  );
+
+  const categories = Array.from(
+    new Set(jobs.map((job) => job.category).filter(Boolean))
+  );
 
   const filteredJobs = useMemo(() => {
-    const keyword = search.trim().toLowerCase();
-
     return jobs.filter((job) => {
-      const textMatch =
+      const keyword = search.trim().toLowerCase();
+
+      const matchesSearch =
         !keyword ||
-        job.title.toLowerCase().includes(keyword) ||
-        job.company.toLowerCase().includes(keyword);
+        job.title?.toLowerCase().includes(keyword) ||
+        job.company?.toLowerCase().includes(keyword);
 
-      const cityMatch = !city || job.city === city;
-      const categoryMatch = category === "الكل" || job.category === category;
-      const salaryMatch = job.salary >= Number(salary);
+      const matchesCity = !city || job.location === city;
+      const matchesCategory = !category || job.category === category;
+      const matchesType = !type || job.type === type;
+      const matchesSalary =
+        !maxSalary || Number(job.salary) <= Number(maxSalary);
 
-      const experienceMatch =
-        experience === "الكل" ||
-        (experience === "بدون خبرة" && job.experience === 0) ||
-        (experience === "1-3 سنوات" && job.experience >= 1 && job.experience <= 3) ||
-        (experience === "أكثر من 3 سنوات" && job.experience > 3);
-
-      const genderMatch =
-        gender === "الكل" || job.gender === gender || job.gender === "للجميع";
-
-      const typeMatch = type === "الكل" || job.type === type;
-
-      return textMatch && cityMatch && categoryMatch && salaryMatch &&
-        experienceMatch && genderMatch && typeMatch;
+      return (
+        matchesSearch &&
+        matchesCity &&
+        matchesCategory &&
+        matchesType &&
+        matchesSalary
+      );
     });
-  }, [search, city, category, salary, experience, gender, type]);
-
-  function resetFilters() {
-    setSearch("");
-    setCity("");
-    setCategory("الكل");
-    setSalary("0");
-    setExperience("الكل");
-    setGender("الكل");
-    setType("الكل");
-  }
-
-  const activeJob = jobs.find((job) => job.id === selectedJob);
+  }, [jobs, search, city, category, type, maxSalary]);
 
   return (
-    <main>
-      <header className="site-header">
-        <div className="header-inner">
-          <a className="brand" href="#">
-            <span className="brand-icon">▣</span>
-            <span>
-              <strong>وظائف السعودية</strong>
-              <small>فرصتك لمستقبل أفضل</small>
-            </span>
-          </a>
+    <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-900">
 
-          <nav className="main-nav">
-            <a className="active" href="#">الرئيسية</a>
-            <a href="#jobs">بحث عن وظائف</a>
-            <a href="#about">عن المنصة</a>
-            <a href="#tips">نصائح مهنية</a>
-            <a href="#faq">الأسئلة الشائعة</a>
-            <a href="#contact">تواصل معنا</a>
-          </nav>
-
-          <div className="header-actions">
-            <button className="btn-outline">تسجيل الدخول</button>
-            <button className="btn-primary">إنشاء حساب</button>
-          </div>
-        </div>
-      </header>
-
-      <section className="hero">
-        <div className="hero-overlay" />
-        <div className="hero-content">
-          <span className="hero-badge">✦ مستقبلك يبدأ من هنا</span>
-          <h1>ابحث عن وظيفتك المناسبة<br />في المملكة العربية السعودية</h1>
-          <p>منصة ذكية تجمع لك أحدث الوظائف من مختلف القطاعات</p>
-
-          <div className="hero-search">
-            <label className="search-field">
-              <span>▣</span>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="المسمى الوظيفي أو اسم الشركة"
-              />
-            </label>
-
-            <label className="search-field city-field">
-              <span>⌖</span>
-              <select value={city} onChange={(e) => setCity(e.target.value)}>
-                <option value="">جميع المدن</option>
-                <option>الرياض</option>
-                <option>جدة</option>
-                <option>مكة المكرمة</option>
-                <option>الدمام</option>
-              </select>
-            </label>
-
-            <button
-              className="search-button"
-              onClick={() => document.getElementById("jobs")?.scrollIntoView({ behavior: "smooth" })}
-            >
-              <span>⌕</span> ابحث عن الوظائف
-            </button>
-          </div>
-
-          <div className="hero-note">
-            فرص وظيفية في جميع مناطق المملكة العربية السعودية
-          </div>
-        </div>
-      </section>
-
-      <section className="categories-section page-container">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">اكتشف الفرص</span>
-            <h2>تصفح الوظائف حسب التخصص</h2>
-          </div>
-          <span className="heading-note">اختر المجال المناسب لطموحك</span>
-        </div>
-
-        <div className="categories-grid">
-          {categories.map((item) => (
-            <button
-              key={item.value}
-              className={`category-card ${category === item.value ? "category-active" : ""}`}
-              onClick={() => {
-                setCategory(item.value);
-                document.getElementById("jobs")?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              <span className="category-icon">{item.icon}</span>
-              <strong>{item.name}</strong>
-              <small>استكشف الفرص ←</small>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="jobs-section page-container" id="jobs">
-        <aside className="filters-panel">
-          <div className="filter-heading">
-            <span>☷</span>
-            <h3>تصفية البحث</h3>
-          </div>
-
-          <div className="filter-body">
-            <div className="filter-group">
-              <label>الراتب الشهري</label>
-              <select value={salary} onChange={(e) => setSalary(e.target.value)}>
-                <option value="0">جميع الرواتب</option>
-                <option value="5000">5,000 ريال فأكثر</option>
-                <option value="7000">7,000 ريال فأكثر</option>
-                <option value="9000">9,000 ريال فأكثر</option>
-              </select>
+      <nav className="border-b bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700 text-xl font-bold text-white">
+              و
             </div>
-
-            <div className="filter-group">
-              <label>سنوات الخبرة</label>
-              <select value={experience} onChange={(e) => setExperience(e.target.value)}>
-                <option>الكل</option>
-                <option>بدون خبرة</option>
-                <option>1-3 سنوات</option>
-                <option>أكثر من 3 سنوات</option>
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label>الجنس</label>
-              <select value={gender} onChange={(e) => setGender(e.target.value)}>
-                <option>الكل</option>
-                <option>للرجال</option>
-                <option>للنساء</option>
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label>نوع الوظيفة</label>
-              <select value={type} onChange={(e) => setType(e.target.value)}>
-                <option>الكل</option>
-                <option>دوام كامل</option>
-                <option>موسمية</option>
-              </select>
-            </div>
-
-            <button
-              className="filter-apply"
-              onClick={() => document.getElementById("jobs")?.scrollIntoView({ behavior: "smooth" })}
-            >
-              عرض النتائج ({filteredJobs.length})
-            </button>
-
-            <button className="filter-reset" onClick={resetFilters}>
-              إعادة تعيين الفلاتر
-            </button>
-          </div>
-        </aside>
-
-        <div className="jobs-content">
-          <div className="jobs-title-row">
             <div>
-              <span className="eyebrow">فرص جديدة بانتظارك</span>
-              <h2>
-                أحدث الوظائف <span className="jobs-count">{filteredJobs.length}</span>
-              </h2>
+              <h1 className="text-xl font-extrabold text-slate-900">
+                وظائف السعودية
+              </h1>
+              <p className="text-xs text-slate-500">
+                فرصتك تبدأ من هنا
+              </p>
             </div>
-            <span className="results-label">الوظائف المتاحة حالياً</span>
           </div>
 
-          {filteredJobs.length > 0 ? (
-            <div className="jobs-grid">
-              {filteredJobs.map((job) => (
-                <article className="job-card" key={job.id}>
-                  <div className="job-top">
-                    <div className="company-symbol">▣</div>
-                    <span className={`job-type ${job.type === "موسمية" ? "seasonal" : ""}`}>
-                      {job.type}
-                    </span>
-                  </div>
+          <div className="hidden items-center gap-8 text-sm font-semibold md:flex">
+            <a href="#home" className="text-blue-700">الرئيسية</a>
+            <a href="#jobs" className="hover:text-blue-700">الوظائف</a>
+            <a href="#about" className="hover:text-blue-700">عن المنصة</a>
+          </div>
 
-                  <h3>{job.title}</h3>
-                  <p className="company-name">{job.company}</p>
-
-                  <div className="job-info">
-                    <span>⌖ {job.city}</span>
-                    <span>♙ {job.experience === 0 ? "بدون خبرة" : `${job.experience} سنوات خبرة`}</span>
-                    <span>▤ {job.salary.toLocaleString("en-US")} ريال شهرياً</span>
-                  </div>
-
-                  <div className="job-bottom">
-                    <small>{job.date}</small>
-                    <button onClick={() => setSelectedJob(job.id)}>
-                      عرض التفاصيل ←
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="empty-state">
-              <span>⌕</span>
-              <h3>لا توجد وظائف مطابقة</h3>
-              <p>جرّبي تغيير كلمات البحث أو الفلاتر.</p>
-              <button className="btn-primary" onClick={resetFilters}>
-                عرض جميع الوظائف
-              </button>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <button className="rounded-lg border border-blue-700 px-4 py-2 text-sm font-bold text-blue-700">
+              دخول
+            </button>
+            <button className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">
+              إنشاء حساب
+            </button>
+          </div>
         </div>
-      </section>
+      </nav>
 
-      <section className="features-section page-container" id="about">
-        <div className="feature-card"><span>✦</span><strong>فرص أفضل لمستقبلك</strong><small>وظائف متنوعة في المملكة</small></div>
-        <div className="feature-card"><span>ϟ</span><strong>بحث سريع وفعال</strong><small>اعثر على الوظيفة المناسبة</small></div>
-        <div className="feature-card"><span>⬡</span><strong>بيانات آمنة وموثوقة</strong><small>خصوصية معلوماتك تهمنا</small></div>
-        <div className="feature-card"><span>◉</span><strong>دعم فني ومساعدة</strong><small>نحن هنا لمساعدتك</small></div>
-      </section>
+      <section id="home" className="bg-slate-950">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-20 md:grid-cols-2">
+          <div>
+            <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-sm text-blue-300">
+              منصة التوظيف السعودية
+            </span>
 
-      <section className="extra-section page-container" id="tips">
-        <span className="eyebrow">خطوتك القادمة</span>
-        <h2>كن مستعداً لفرصتك المهنية</h2>
-        <p>جهّز سيرتك الذاتية، وطوّر مهاراتك، وتابع الفرص الجديدة باستمرار.</p>
-      </section>
+            <h2 className="mt-7 text-4xl font-extrabold leading-tight text-white md:text-5xl">
+              ابحث عن فرصتك
+              <span className="block text-blue-400">وابدأ مستقبلك المهني</span>
+            </h2>
 
-      <section className="faq-section page-container" id="faq">
-        <h2>الأسئلة الشائعة</h2>
-        <details>
-          <summary>كيف أبحث عن وظيفة؟</summary>
-          <p>اكتب المسمى الوظيفي واختر المدينة ثم استخدم الفلاتر لتضييق النتائج.</p>
-        </details>
-        <details>
-          <summary>هل يمكنني البحث حسب الراتب؟</summary>
-          <p>نعم، يمكنك تحديد الحد الأدنى للراتب من لوحة تصفية البحث.</p>
-        </details>
-        <details>
-          <summary>هل الوظائف المعروضة حقيقية؟</summary>
-          <p>الوظائف الحالية بيانات تجريبية لأغراض تصميم الموقع، وسيتم ربطه ببيانات فعلية لاحقاً.</p>
-        </details>
-      </section>
-
-      <footer className="site-footer" id="contact">
-        <div className="footer-inner">
-          <div className="footer-brand">
-            <strong>وظائف السعودية</strong>
-            <p>فرصتك لمستقبل أفضل</p>
-          </div>
-          <div className="footer-links">
-            <a href="#">الرئيسية</a>
-            <a href="#about">عن المنصة</a>
-            <a href="#faq">الأسئلة الشائعة</a>
-            <a href="#contact">تواصل معنا</a>
-          </div>
-          <small>© 2026 وظائف السعودية. جميع الحقوق محفوظة.</small>
-        </div>
-      </footer>
-
-      {activeJob && (
-        <div className="modal-backdrop" onClick={() => setSelectedJob(null)}>
-          <div className="job-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setSelectedJob(null)}>×</button>
-            <span className="eyebrow">تفاصيل الوظيفة</span>
-            <h2>{activeJob.title}</h2>
-            <p>{activeJob.company}</p>
-
-            <div className="modal-details">
-              <span>المدينة: {activeJob.city}</span>
-              <span>الراتب: {activeJob.salary.toLocaleString("en-US")} ريال شهرياً</span>
-              <span>الخبرة: {activeJob.experience === 0 ? "بدون خبرة" : `${activeJob.experience} سنوات`}</span>
-              <span>نوع العمل: {activeJob.type}</span>
-              <span>الفئة: {activeJob.category}</span>
-            </div>
-
-            <p className="demo-notice">
-              هذه وظيفة تجريبية للعرض، والتقديم الإلكتروني سيُفعّل بعد ربط قاعدة البيانات.
+            <p className="mt-6 max-w-xl leading-8 text-slate-300">
+              اكتشف فرص العمل المناسبة لمهاراتك وطموحاتك في مختلف مناطق المملكة.
             </p>
 
-            <button className="filter-apply" onClick={() => setSelectedJob(null)}>
-              إغلاق التفاصيل
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#jobs" className="rounded-xl bg-blue-600 px-7 py-4 font-bold text-white hover:bg-blue-500">
+                استكشف الوظائف
+              </a>
+              <a href="#about" className="rounded-xl border border-slate-600 px-7 py-4 font-bold text-white hover:bg-slate-800">
+                تعرف على المنصة
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-7">
+              <div className="text-3xl">??</div>
+              <p className="mt-5 text-3xl font-extrabold text-white">
+                {jobs.length}
+              </p>
+              <p className="mt-2 text-sm text-slate-300">وظيفة معروضة</p>
+            </div>
+
+            <div className="mt-10 rounded-3xl border border-white/10 bg-blue-600 p-7">
+              <div className="text-3xl">??</div>
+              <p className="mt-5 text-3xl font-extrabold text-white">
+                {cities.length}
+              </p>
+              <p className="mt-2 text-sm text-blue-100">مدن متاحة</p>
+            </div>
+
+            <div className="col-span-2 rounded-3xl border border-white/10 bg-white/5 p-7">
+              <p className="text-lg font-bold text-white">
+                مستقبلك المهني يبدأ بخطوة
+              </p>
+              <p className="mt-2 text-sm leading-7 text-slate-300">
+                ابحث، قارن، واكتشف الفرصة المناسبة لك.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="relative mx-auto -mt-1 max-w-7xl px-6 py-10">
+        <div className="rounded-2xl border bg-white p-6 shadow-lg">
+          <h3 className="mb-5 text-xl font-extrabold">
+            ابحث عن وظيفتك المناسبة
+          </h3>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="المسمى الوظيفي أو الشركة"
+              className="rounded-xl border p-4 outline-none focus:border-blue-600"
+            />
+
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="rounded-xl border bg-white p-4"
+            >
+              <option value="">كل المدن</option>
+              {cities.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="rounded-xl border bg-white p-4"
+            >
+              <option value="">كل التخصصات</option>
+              {categories.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="rounded-xl border bg-white p-4"
+            >
+              <option value="">كل أنواع الدوام</option>
+              <option value="دوام كامل">دوام كامل</option>
+              <option value="دوام جزئي">دوام جزئي</option>
+              <option value="عن بعد">عن بعد</option>
+              <option value="موسمي">موسمي</option>
+            </select>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <select
+              value={maxSalary}
+              onChange={(e) => setMaxSalary(e.target.value)}
+              className="rounded-xl border bg-white p-3 text-sm"
+            >
+              <option value="">كل الرواتب</option>
+              <option value="4000">حتى 4,000 ريال</option>
+              <option value="6000">حتى 6,000 ريال</option>
+              <option value="8000">حتى 8,000 ريال</option>
+              <option value="10000">حتى 10,000 ريال</option>
+            </select>
+
+            <button
+              onClick={() => {
+                setSearch("");
+                setCity("");
+                setCategory("");
+                setType("");
+                setMaxSalary("");
+              }}
+              className="text-sm font-bold text-blue-700"
+            >
+              إعادة ضبط البحث
             </button>
           </div>
         </div>
-      )}
+      </section>
+
+      <section id="jobs" className="mx-auto max-w-7xl px-6 py-12">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-bold text-blue-700">اكتشف الفرص</p>
+            <h2 className="mt-2 text-3xl font-extrabold">
+              أحدث الوظائف
+            </h2>
+            <p className="mt-2 text-slate-500">
+              فرص وظيفية من مختلف القطاعات
+            </p>
+          </div>
+
+          <span className="rounded-full bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700">
+            {filteredJobs.length} وظيفة
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="rounded-2xl bg-white p-12 text-center">
+            جاري تحميل الوظائف...
+          </div>
+        ) : filteredJobs.length === 0 ? (
+          <div className="rounded-2xl border bg-white p-12 text-center">
+            <p className="text-xl font-bold">لا توجد وظائف مطابقة</p>
+            <p className="mt-3 text-slate-500">
+              جربي تغيير خيارات البحث.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {filteredJobs.map((job) => (
+              <article
+                key={job.id}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-xl">
+                    ??
+                  </div>
+                  <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+                    متاحة
+                  </span>
+                </div>
+
+                <h3 className="mt-5 text-xl font-extrabold">
+                  {job.title}
+                </h3>
+
+                <p className="mt-2 font-semibold text-slate-500">
+                  {job.company}
+                </p>
+
+                <div className="mt-5 space-y-3 border-t pt-5 text-sm text-slate-600">
+                  <p>?? {job.location}</p>
+                  <p>?? {job.salary ? `${job.salary.toLocaleString("en-US")} ريال` : "الراتب غير محدد"}</p>
+                  <p>?? {job.type || "نوع الدوام غير محدد"}</p>
+                  <p>?? {job.category || "تخصص عام"}</p>
+                </div>
+
+                <p className="mt-5 line-clamp-2 leading-7 text-slate-500">
+                  {job.description || "لا يوجد وصف للوظيفة."}
+                </p>
+
+                <button
+                  onClick={() =>
+                    alert("سيتم تفعيل التقديم الإلكتروني في المرحلة التالية.")
+                  }
+                  className="mt-6 w-full rounded-xl bg-blue-700 py-3 font-bold text-white transition hover:bg-blue-800"
+                >
+                  عرض تفاصيل الوظيفة
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section id="about" className="bg-white">
+        <div className="mx-auto max-w-7xl px-6 py-16 text-center">
+          <h2 className="text-3xl font-extrabold">وظائف السعودية</h2>
+          <p className="mx-auto mt-5 max-w-2xl leading-8 text-slate-500">
+            منصة تساعد الباحثين عن العمل على اكتشاف الفرص الوظيفية
+            والوصول إلى الشركات في مختلف مناطق المملكة.
+          </p>
+        </div>
+      </section>
+
+      <footer className="bg-slate-950 px-6 py-8 text-center text-slate-300">
+        <p className="font-bold text-white">وظائف السعودية</p>
+        <p className="mt-2 text-sm">© 2026 جميع الحقوق محفوظة</p>
+      </footer>
     </main>
   );
 }
