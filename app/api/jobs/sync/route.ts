@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/utils/supabase/admin";
 
-export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
