@@ -11,4 +11,3 @@ export const supabaseAdmin = createClient(
     },
   }
 );
-RAPIDAPI_KEY=••••••••••••••••••••••••••••••••••••••••••••••••••ا
